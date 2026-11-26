@@ -174,6 +174,11 @@ routing tests depend on the carried text, not a placeholder."
 (defvar-local ghostel--term-cols nil)
 (defvar-local ghostel--term-rows nil)
 (defvar-local ghostel--process nil)
+(defvar-local ghostel--term nil)
+
+(defun ghostel--alt-screen-p (term)
+  "Mock of ghostel's alternate screen query: non-nil if TERM is `alt-screen'."
+  (eq term 'alt-screen))
 
 (defun ghostel--adjust-size (window &optional force)
   "Mock of ghostel's resize entry point, as called for WINDOW.
@@ -4199,6 +4204,19 @@ With SESSION-P non-nil the buffer belongs to a Claude Code session."
     (should (equal (claude-code-ide--ghostel-keep-rows '(100 . 60)) '(100 . 40)))
     (should (equal (claude-code-ide--ghostel-keep-rows '(90 . 20)) '(90 . 20)))
     (should-not (claude-code-ide--ghostel-keep-rows nil))))
+
+(ert-deftest claude-code-ide-test-ghostel-keep-rows-alt-screen ()
+  "A terminal on the alternate screen follows height-only sizes."
+  (with-temp-buffer
+    (setq-local ghostel--term-cols 100
+                ghostel--term-rows 40
+                claude-code-ide--ghostel-sized t
+                ghostel--term 'alt-screen)
+    (should (equal (claude-code-ide--ghostel-keep-rows '(100 . 20)) '(100 . 20)))
+    (should (equal (claude-code-ide--ghostel-keep-rows '(100 . 60)) '(100 . 60)))
+    ;; Back on the main screen the rows are kept again
+    (setq-local ghostel--term 'main-screen)
+    (should (equal (claude-code-ide--ghostel-keep-rows '(100 . 20)) '(100 . 40)))))
 
 (ert-deftest claude-code-ide-test-ghostel-reflow-filter ()
   "Claude terminals skip height-only resizes; other terminals follow them."
